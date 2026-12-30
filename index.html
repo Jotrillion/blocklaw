@@ -29,7 +29,7 @@
         </nav>
         <div class="sidebar-section-label">TOOLS</div>
         <nav class="primary-nav" aria-label="Tools">
-          <a class="nav-link" href="#insights" data-nav="insights"><span class="nav-icon">✳</span>AI scenario tool<span class="new-badge">LOCAL</span></a>
+          <a class="nav-link" href="#insights" data-nav="insights"><span class="nav-icon">✳</span>Legal information<span class="new-badge">LOCAL</span></a>
           <a class="nav-link" href="#audit" data-nav="audit"><span class="nav-icon">⟳</span>Audit trail</a>
         </nav>
         <div class="sidebar-bottom">
@@ -126,18 +126,18 @@
             <aside class="right-column">
               <section class="signal-card" id="insights">
                 <div class="signal-heading">
-                  <div class="signal-label"><span class="signal-spark">✳</span>LOCAL AI OUTLOOK <span class="beta-pill">PREVIEW</span></div>
+                  <div class="signal-label"><span class="signal-spark">✳</span>LEGAL INFORMATION <span class="beta-pill">LOCAL AI</span></div>
                 </div>
-                <h2>Explore both sides.<br><em>Not a verdict.</em></h2>
-                <p class="signal-description">A local language model can compare supplied arguments and flag uncertainty. Its estimate is not calibrated.</p>
+                  <h2>Understand the sources.<br><em>Know the limits.</em></h2>
+                  <p class="signal-description">Plain-language explanations grounded in legal excerpts you provide—not legal advice or a case prediction.</p>
                 <div class="signal-case-label">MODEL CONNECTION · THIS COMPUTER ONLY</div>
                 <div class="model-connection">
                   <span class="model-state-dot" id="model-state-dot"></span>
                   <span id="model-connection-status" role="status">Checking for local Ollama…</span>
                 </div>
-                <button class="signal-action" id="open-analysis" type="button" disabled>Compare a hypothetical scenario <span>→</span></button>
+                <button class="signal-action" id="open-analysis" type="button" disabled>Ask a legal information question <span>→</span></button>
                 <button class="signal-link" id="refresh-models" type="button">Refresh local models <span>⟳</span></button>
-                <div class="signal-disclaimer">Experimental decision-support prototype. Never use as a ruling, legal advice, or the sole basis for a real case decision. No outcome probabilities are provided.</div>
+                <div class="signal-disclaimer">Information only—not a lawyer, legal advice, or a decision. The model cannot verify current law. Never enter identifying, confidential, or privileged information.</div>
               </section>
 
               <section class="deadlines-card panel" id="calendar">
@@ -195,23 +195,24 @@
     </div>
     <div class="modal-backdrop" id="analysis-backdrop" hidden>
       <section class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-title">
-        <button class="modal-close" id="analysis-close" aria-label="Close scenario analysis">×</button>
-        <div class="modal-kicker">LOCAL MODEL · NOT LEGAL ADVICE</div>
-        <h2 id="analysis-title">Compare a hypothetical scenario</h2>
-        <p>Enter anonymized summaries only. Blocklaw sends this text to Ollama on this computer; it does not save the prompt or result.</p>
+        <button class="modal-close" id="analysis-close" aria-label="Close legal information assistant">×</button>
+        <div class="modal-kicker">GENERAL LEGAL INFORMATION · LOCAL MODEL</div>
+        <h2 id="analysis-title">Understand supplied legal sources</h2>
+        <p>Provide the jurisdiction and source text to explain. The model uses only the excerpts you supply, and cannot confirm whether they are current or complete. Use anonymized facts only; this is not legal advice.</p>
         <form id="analysis-form">
           <div class="analysis-fields">
             <div class="analysis-field"><label for="scenario-model">Installed local model</label><select id="scenario-model" name="model" required></select></div>
-            <div class="analysis-field"><label for="scenario-context">Legal context / jurisdiction (optional)</label><input id="scenario-context" name="context" maxlength="240" placeholder="Example: hypothetical contract dispute"></div>
-            <div class="analysis-field"><label for="scenario-party-a">Side A label</label><input id="scenario-party-a" name="partyA" required maxlength="60" value="Side A"></div>
-            <div class="analysis-field"><label for="scenario-party-b">Side B label</label><input id="scenario-party-b" name="partyB" required maxlength="60" value="Side B"></div>
-            <div class="analysis-field analysis-field-wide"><label for="scenario-facts">Relevant facts and disputed points</label><textarea id="scenario-facts" name="facts" required maxlength="6000" rows="4" placeholder="Separate established facts from each side's allegations. Do not include names or identifying details."></textarea></div>
-            <div class="analysis-field"><label for="scenario-arguments-a">Arguments for Side A</label><textarea id="scenario-arguments-a" name="argumentsA" required maxlength="4000" rows="4"></textarea></div>
-            <div class="analysis-field"><label for="scenario-arguments-b">Arguments for Side B</label><textarea id="scenario-arguments-b" name="argumentsB" required maxlength="4000" rows="4"></textarea></div>
+            <div class="analysis-field"><label for="scenario-jurisdiction">Jurisdiction</label><input id="scenario-jurisdiction" name="jurisdiction" required maxlength="240" placeholder="Country, state/province, and court/tribunal if known"></div>
+            <div class="analysis-field analysis-field-wide"><label for="scenario-question">What would you like explained?</label><textarea id="scenario-question" name="question" required maxlength="1200" rows="2" placeholder="Ask for an explanation of the supplied legal text, not what you should do or how a case will turn out."></textarea></div>
+            <div class="analysis-field analysis-field-wide"><label for="scenario-facts">Anonymized facts or hypothetical (optional)</label><textarea id="scenario-facts" name="facts" maxlength="6000" rows="3" placeholder="Separate known information from disputed claims. Remove names, dates of birth, addresses, and case identifiers."></textarea></div>
+            <div class="analysis-field"><label for="scenario-arguments-a">Side A's stated arguments (optional)</label><textarea id="scenario-arguments-a" name="argumentsA" maxlength="4000" rows="3"></textarea></div>
+            <div class="analysis-field"><label for="scenario-arguments-b">Side B's stated arguments (optional)</label><textarea id="scenario-arguments-b" name="argumentsB" maxlength="4000" rows="3"></textarea></div>
+            <div class="analysis-field analysis-field-wide"><label for="scenario-sources">Legal source excerpts and citation labels</label><textarea id="scenario-sources" name="legalSources" required maxlength="6000" rows="5" placeholder="[S1] Full source title, section, jurisdiction, and version/date
+Paste the exact relevant source excerpt here. Include the official citation/reference in the label so Blocklaw can check quotations against the supplied text."></textarea></div>
           </div>
-          <label class="analysis-consent"><input id="scenario-consent" type="checkbox" required><span>I understand this is an experimental, uncalibrated estimate—not legal advice or a decision. I will not enter personal, confidential, or privileged information.</span></label>
+          <label class="analysis-consent"><input id="scenario-consent" type="checkbox" required><span>I understand this is general information, not legal advice. The AI may be wrong; source quotes are checked against my text but sources are not independently verified. I will not enter personal, confidential, or privileged information.</span></label>
           <div class="analysis-status" id="analysis-status" role="status" aria-live="polite"></div>
-          <button class="button button-dark modal-submit" id="run-analysis" type="submit">Generate comparison <span>→</span></button>
+          <button class="button button-dark modal-submit" id="run-analysis" type="submit">Explain supplied sources <span>→</span></button>
         </form>
         <section class="analysis-results" id="analysis-results" aria-live="polite" hidden>
           <div id="analysis-result-content"></div>

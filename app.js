@@ -156,14 +156,12 @@ function openAnalysis() {
   document.getElementById("analysis-status").textContent = "";
   document.getElementById("analysis-results").hidden = true;
   analysisBackdrop.hidden = false;
-  document.getElementById("scenario-party-a").focus();
+  document.getElementById("scenario-jurisdiction").focus();
 }
 
 function closeAnalysis() {
   analysisBackdrop.hidden = true;
   analysisForm.reset();
-  document.getElementById("scenario-party-a").value = "Side A";
-  document.getElementById("scenario-party-b").value = "Side B";
   document.getElementById("analysis-results").hidden = true;
   document.getElementById("analysis-result-content").replaceChildren();
   document.getElementById("analysis-status").textContent = "";
@@ -187,45 +185,44 @@ function appendResultList(parent, title, values, emptyMessage) {
 }
 
 function renderAnalysis(analysis) {
-  const partyA = document.getElementById("scenario-party-a").value.trim();
-  const partyB = document.getElementById("scenario-party-b").value.trim();
   const result = document.getElementById("analysis-result-content");
   result.replaceChildren();
 
-  const sideLabels = {
-    a_advantage: `${partyA} has the stronger argument on this summary`,
-    b_advantage: `${partyB} has the stronger argument on this summary`,
-    indeterminate: "The available summary is inconclusive"
-  };
-  const heading = document.createElement("div");
-  heading.className = "result-heading";
   const title = document.createElement("h3");
-  title.textContent = sideLabels[analysis.assessment] || sideLabels.indeterminate;
-  const strength = document.createElement("span");
-  strength.className = "result-strength";
-  strength.textContent = `Relative strength: ${analysis.strength}`;
-  heading.append(title, strength);
-  result.append(heading);
+  title.className = "result-title";
+  title.textContent = "General information from your supplied sources";
+  result.append(title);
 
   const summary = document.createElement("p");
   summary.className = "result-summary";
   summary.textContent = analysis.summary;
-  const reasoning = document.createElement("p");
-  reasoning.className = "result-reasoning";
-  reasoning.textContent = analysis.reasoning;
-  result.append(summary, reasoning);
+  result.append(summary);
 
   const columns = document.createElement("div");
   columns.className = "result-columns";
-  appendResultList(columns, `Points for ${partyA}`, analysis.factorsForA, "No supporting point was identified.");
-  appendResultList(columns, `Points for ${partyB}`, analysis.factorsForB, "No supporting point was identified.");
-  appendResultList(columns, "Uncertainties", analysis.uncertainties, "The model did not identify specific uncertainties.");
-  appendResultList(columns, "Assumptions", analysis.assumptions, "No assumptions were stated.");
+  appendResultList(columns, "Issues to explore (not conclusions)", analysis.possibleIssues, "No issues were identified.");
+  appendResultList(columns, "Questions for a qualified lawyer", analysis.questionsForLawyer, "Ask a lawyer about how the current law applies to your circumstances.");
+  appendResultList(columns, "Unknowns and limitations", analysis.uncertainties, "The source may be incomplete or out of date.");
   result.append(columns);
+
+  const sourcesHeading = document.createElement("h4");
+  sourcesHeading.className = "result-sources-title";
+  sourcesHeading.textContent = "Matched citations and source excerpts";
+  result.append(sourcesHeading);
+  analysis.sources.forEach((source) => {
+    const sourceCard = document.createElement("blockquote");
+    sourceCard.className = "result-source";
+    const citation = document.createElement("strong");
+    citation.textContent = source.citation;
+    const quote = document.createElement("span");
+    quote.textContent = `“${source.quote}”`;
+    sourceCard.append(citation, quote);
+    result.append(sourceCard);
+  });
 
   const disclaimer = document.createElement("p");
   disclaimer.className = "result-footnote";
-  disclaimer.textContent = "AI-generated, qualitative scenario analysis—not a calibrated probability, legal advice, or a prediction of what a court will decide. Check every point with qualified counsel. Your prompt and result are not saved by Blocklaw.";
+  disclaimer.textContent = "This is AI-generated general information, not legal advice. Citation text is matched to the excerpts you provided; Blocklaw does not verify the source, its current validity, or whether it governs your situation. Ask a qualified lawyer about your circumstances. Your prompt and result are not saved by Blocklaw.";
   result.append(disclaimer);
   document.getElementById("analysis-results").hidden = false;
 }
@@ -297,25 +294,25 @@ analysisForm.addEventListener("submit", async (event) => {
   const form = new FormData(analysisForm);
   button.disabled = true;
   results.hidden = true;
-  status.textContent = "Asking the selected local model to compare both sides…";
+  status.textContent = "Asking the local model to explain your supplied legal sources…";
   try {
     const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        partyA: String(form.get("partyA")),
-        partyB: String(form.get("partyB")),
-        context: String(form.get("context")),
+        jurisdiction: String(form.get("jurisdiction")),
+        question: String(form.get("question")),
         facts: String(form.get("facts")),
         argumentsA: String(form.get("argumentsA")),
         argumentsB: String(form.get("argumentsB")),
+        legalSources: String(form.get("legalSources")),
         model: String(form.get("model"))
       })
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "The local model could not complete the analysis.");
     renderAnalysis(payload.analysis);
-    status.textContent = "Comparison complete. Review the assumptions and uncertainties.";
+    status.textContent = "Information generated. Verify the sources and review the limitations.";
   } catch (error) {
     status.textContent = error.message.includes("Failed to fetch")
       ? "Cannot reach Blocklaw. Start it with npm start and confirm Ollama is running."

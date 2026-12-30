@@ -4,21 +4,24 @@ const { after, before, test } = require("node:test");
 const { createServer } = require("../server");
 
 const mockAnalysis = {
-  assessment: "indeterminate",
-  strength: "limited",
-  summary: "The supplied scenario leaves material questions unresolved.",
-  reasoning: "Both sides offer relevant arguments, but the facts and governing standard are incomplete.",
-  factorsForA: ["Side A identifies a disputed record."],
-  factorsForB: ["Side B contests the interpretation."],
-  uncertainties: ["The applicable legal standard was not provided."],
-  assumptions: ["The supplied summaries are accurate descriptions of each side's position."]
+  summary: "The supplied excerpt says notice is required within 10 days.",
+  possibleIssues: ["Whether the event triggers the notice requirement."],
+  questionsForLawyer: ["Does this excerpt apply to the relevant proceeding?"],
+  uncertainties: ["The excerpt may be incomplete or out of date."],
+  sources: [{
+    citation: "[S1] Sample Civil Code, section 2",
+    quote: "Notice must be given within 10 days."
+  }]
 };
+const legalSources = "[S1] Sample Civil Code, section 2\nNotice must be given within 10 days.";
 
 let appServer;
 let ollamaServer;
 let appOrigin;
 let originalOllamaUrl;
 let chatRequests = 0;
+let modelResponse = mockAnalysis;
+let lastChatPayload;
 
 before(async () => {
   originalOllamaUrl = process.env.OLLAMA_URL;
@@ -35,8 +38,9 @@ before(async () => {
       const input = JSON.parse(body);
       assert.equal(input.model, "test-model:latest");
       assert.equal(input.stream, false);
+      lastChatPayload = input;
       response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ message: { content: JSON.stringify(mockAnalysis) } }));
+      response.end(JSON.stringify({ message: { content: JSON.stringify(modelResponse) } }));
       return;
     }
     response.writeHead(404);
@@ -59,7 +63,7 @@ after(async () => {
   })));
 });
 
-test("local model discovery and scenario analysis return a validated result", async () => {
+test("local model discovery and legal information requests return a validated result", async () => {
   const modelResponse = await fetch(`${appOrigin}/api/models`);
   assert.equal(modelResponse.status, 200);
   assert.deepEqual(await modelResponse.json(), { connected: true, models: [{ name: "test-model:latest" }] });
@@ -68,28 +72,58 @@ test("local model discovery and scenario analysis return a validated result", as
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      partyA: "Side A",
-      partyB: "Side B",
-      context: "Hypothetical contract dispute",
-      facts: "A delivery was delayed; the reason is disputed.",
-      argumentsA: "The written schedule was material.",
-      argumentsB: "The delay was outside the supplier's control.",
-      model: "test-model:latest"
+    jurisdiction: "Example jurisdiction",
+    question: "What does this notice provision say?",
+    facts: "A delivery was delayed; the reason is disputed.",
+    argumentsA: "The written schedule was material.",
+    argumentsB: "The delay was outside the supplier's control.",
+    legalSources,
+    model: "test-model:latest"
     })
   });
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).analysis, mockAnalysis);
   assert.equal(chatRequests, 1);
+  assert.match(lastChatPayload.messages[0].content, /do not provide legal advice/i);
+  assert.match(lastChatPayload.messages[0].content, /cannot provide that/i);
+  assert.match(lastChatPayload.messages[1].content, /Sample Civil Code/);
 });
 
 test("invalid inputs do not reach Ollama", async () => {
   const response = await fetch(`${appOrigin}/api/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ partyA: "Side A", partyB: "Side B" })
+    body: JSON.stringify({ jurisdiction: "Example jurisdiction", question: "Explain this rule" })
   });
   assert.equal(response.status, 400);
   assert.equal(chatRequests, 1);
+});
+
+test("model citations and quotations must match supplied source excerpts", async () => {
+  modelResponse = {
+    ...mockAnalysis,
+    sources: [{ citation: "[S9] Invented statute", quote: "Notice may be given within 90 days." }]
+  };
+  try {
+    const response = await fetch(`${appOrigin}/api/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jurisdiction: "Example jurisdiction",
+        question: "What does this notice provision say?",
+        facts: "",
+        argumentsA: "",
+        argumentsB: "",
+        legalSources,
+        model: "test-model:latest"
+      })
+    });
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /could not be matched exactly/);
+    assert.equal(chatRequests, 2);
+  } finally {
+    modelResponse = mockAnalysis;
+  }
 });
 
 test("static app responses set local-only security headers", async () => {
@@ -129,8 +163,8 @@ test("local-only model configuration and request-size limits are enforced", asyn
   const oversized = await fetch(`${appOrigin}/api/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ facts: "x".repeat(20_000) })
+    body: JSON.stringify({ facts: "x".repeat(100_000) })
   });
   assert.equal(oversized.status, 413);
-  assert.equal(chatRequests, 1);
+  assert.equal(chatRequests, 2);
 });

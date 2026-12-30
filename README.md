@@ -1,6 +1,6 @@
 # Blocklaw
 
-Blocklaw is a prototype for organizing case administration and maintaining a verifiable record of procedural events. The dashboard includes an optional, local-only scenario comparison backed by Ollama. The Solidity contract is a separate integrity-log primitive.
+Blocklaw is a prototype for organizing case administration and maintaining a verifiable record of procedural events. The dashboard includes an optional, local-only legal information assistant backed by Ollama. The Solidity contract is a separate integrity-log primitive.
 
 ## Run the dashboard and local AI
 
@@ -18,13 +18,13 @@ Requirements: Node.js 20+ and [Ollama](https://ollama.com/) installed on this co
    npm start
    ```
 
-3. Open `http://127.0.0.1:4173` and use **Refresh local models**. Choose an installed model to enable the scenario comparison.
+3. Open `http://127.0.0.1:4173` and use **Refresh local models**. Choose an installed model to enable the legal-information assistant.
 
 Run the focused server tests with `npm test`. No npm packages are required.
 
 Blocklaw binds its web server to loopback and only connects to an Ollama service on loopback (`127.0.0.1:11434` by default). It has no cloud AI integration and does not send prompts to a third party. Ollama/model installation and model downloads are separate from analysis. Blocklaw does not save prompts or generated analyses; the selected Ollama installation runs the inference locally.
 
-The analyzer accepts anonymized scenario facts and each side's arguments. It returns a qualitative comparative assessment, supporting points, assumptions, and uncertainties. It does not provide calibrated probabilities, legal advice, legal research, or a ruling. Model output may be wrong or biased. Do not enter real names, confidential or privileged material, or personal/sensitive information; do not use the output as the basis for a real legal decision.
+The assistant provides general legal information, not legal advice or representation by a lawyer. Supply the jurisdiction and source excerpts, including exact citation labels and version/date. It explains those excerpts, flags general issues and uncertainties, and offers neutral questions to discuss with a qualified lawyer. It does not retrieve or independently verify laws, apply law as a conclusion to a person's case, recommend actions or legal strategy, or predict outcomes. Reported citations and quotations are checked as exact substrings of the supplied text only; their authority, completeness, currency, and applicability are not verified. AI output may be wrong or biased. Do not enter real names, confidential or privileged material, or personal/sensitive information, and do not rely on the output to make a legal decision.
 
 The dashboard's sample case data is stored in this browser's local storage. Opening `index.html` directly still shows the demo dashboard, but API/model features require `npm start`.
 
