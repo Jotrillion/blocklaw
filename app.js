@@ -100,14 +100,151 @@ function closeModal() {
   document.getElementById("modal-backdrop").hidden = true;
 }
 
+const analysisBackdrop = document.getElementById("analysis-backdrop");
+const analysisForm = document.getElementById("analysis-form");
+const modelSelect = document.getElementById("scenario-model");
+const openAnalysisButton = document.getElementById("open-analysis");
+const modelStatus = document.getElementById("model-connection-status");
+const modelStatusDot = document.getElementById("model-state-dot");
+let availableModels = [];
+
+async function refreshLocalModels() {
+  modelStatus.textContent = "Checking local Ollama…";
+  modelStatusDot.classList.remove("connected", "failed");
+  openAnalysisButton.disabled = true;
+  modelSelect.replaceChildren();
+  if (location.protocol !== "http:" && location.protocol !== "https:") {
+    modelStatus.textContent = "Start Blocklaw with npm start to connect to local Ollama.";
+    modelStatusDot.classList.add("failed");
+    return;
+  }
+  try {
+    const response = await fetch("/api/models");
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Could not check local models.");
+    if (!payload.connected) {
+      modelStatus.textContent = payload.error || "Ollama is not available on this computer.";
+      modelStatusDot.classList.add("failed");
+      return;
+    }
+    availableModels = payload.models;
+    if (!availableModels.length) {
+      modelStatus.textContent = "Ollama is running, but no models are installed.";
+      modelStatusDot.classList.add("failed");
+      return;
+    }
+    availableModels.forEach(({ name }) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      modelSelect.append(option);
+    });
+    modelStatus.textContent = `${availableModels.length} local model${availableModels.length === 1 ? "" : "s"} ready`;
+    modelStatusDot.classList.add("connected");
+    openAnalysisButton.disabled = false;
+  } catch (error) {
+    availableModels = [];
+    modelStatus.textContent = error.message.includes("Failed to fetch")
+      ? "Start Blocklaw with npm start and run Ollama locally."
+      : error.message;
+    modelStatusDot.classList.add("failed");
+  }
+}
+
+function openAnalysis() {
+  if (!availableModels.length) return;
+  document.getElementById("analysis-status").textContent = "";
+  document.getElementById("analysis-results").hidden = true;
+  analysisBackdrop.hidden = false;
+  document.getElementById("scenario-party-a").focus();
+}
+
+function closeAnalysis() {
+  analysisBackdrop.hidden = true;
+  analysisForm.reset();
+  document.getElementById("scenario-party-a").value = "Side A";
+  document.getElementById("scenario-party-b").value = "Side B";
+  document.getElementById("analysis-results").hidden = true;
+  document.getElementById("analysis-result-content").replaceChildren();
+  document.getElementById("analysis-status").textContent = "";
+}
+
+function appendResultList(parent, title, values, emptyMessage) {
+  const section = document.createElement("div");
+  section.className = "result-list";
+  const heading = document.createElement("h4");
+  heading.textContent = title;
+  section.append(heading);
+  const list = document.createElement("ul");
+  const entries = values.length ? values : [emptyMessage];
+  entries.forEach((value) => {
+    const item = document.createElement("li");
+    item.textContent = value;
+    list.append(item);
+  });
+  section.append(list);
+  parent.append(section);
+}
+
+function renderAnalysis(analysis) {
+  const partyA = document.getElementById("scenario-party-a").value.trim();
+  const partyB = document.getElementById("scenario-party-b").value.trim();
+  const result = document.getElementById("analysis-result-content");
+  result.replaceChildren();
+
+  const sideLabels = {
+    a_advantage: `${partyA} has the stronger argument on this summary`,
+    b_advantage: `${partyB} has the stronger argument on this summary`,
+    indeterminate: "The available summary is inconclusive"
+  };
+  const heading = document.createElement("div");
+  heading.className = "result-heading";
+  const title = document.createElement("h3");
+  title.textContent = sideLabels[analysis.assessment] || sideLabels.indeterminate;
+  const strength = document.createElement("span");
+  strength.className = "result-strength";
+  strength.textContent = `Relative strength: ${analysis.strength}`;
+  heading.append(title, strength);
+  result.append(heading);
+
+  const summary = document.createElement("p");
+  summary.className = "result-summary";
+  summary.textContent = analysis.summary;
+  const reasoning = document.createElement("p");
+  reasoning.className = "result-reasoning";
+  reasoning.textContent = analysis.reasoning;
+  result.append(summary, reasoning);
+
+  const columns = document.createElement("div");
+  columns.className = "result-columns";
+  appendResultList(columns, `Points for ${partyA}`, analysis.factorsForA, "No supporting point was identified.");
+  appendResultList(columns, `Points for ${partyB}`, analysis.factorsForB, "No supporting point was identified.");
+  appendResultList(columns, "Uncertainties", analysis.uncertainties, "The model did not identify specific uncertainties.");
+  appendResultList(columns, "Assumptions", analysis.assumptions, "No assumptions were stated.");
+  result.append(columns);
+
+  const disclaimer = document.createElement("p");
+  disclaimer.className = "result-footnote";
+  disclaimer.textContent = "AI-generated, qualitative scenario analysis—not a calibrated probability, legal advice, or a prediction of what a court will decide. Check every point with qualified counsel. Your prompt and result are not saved by Blocklaw.";
+  result.append(disclaimer);
+  document.getElementById("analysis-results").hidden = false;
+}
+
 document.getElementById("new-case-button").addEventListener("click", openModal);
 document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("analysis-close").addEventListener("click", closeAnalysis);
+document.getElementById("refresh-models").addEventListener("click", refreshLocalModels);
+openAnalysisButton.addEventListener("click", openAnalysis);
 document.getElementById("modal-backdrop").addEventListener("click", (event) => {
   if (event.target.id === "modal-backdrop") closeModal();
+});
+analysisBackdrop.addEventListener("click", (event) => {
+  if (event.target === analysisBackdrop) closeAnalysis();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeModal();
+    closeAnalysis();
     document.getElementById("sidebar").classList.remove("open");
   }
 });
@@ -152,8 +289,40 @@ document.getElementById("case-table-body").addEventListener("keydown", (event) =
     event.target.click();
   }
 });
-document.getElementById("signal-detail-button").addEventListener("click", () => {
-  showToast("Illustrative completeness only: logged records and reviewed sources, less unresolved questions. It is not trained on case outcomes.");
+analysisForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.getElementById("run-analysis");
+  const status = document.getElementById("analysis-status");
+  const results = document.getElementById("analysis-results");
+  const form = new FormData(analysisForm);
+  button.disabled = true;
+  results.hidden = true;
+  status.textContent = "Asking the selected local model to compare both sides…";
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        partyA: String(form.get("partyA")),
+        partyB: String(form.get("partyB")),
+        context: String(form.get("context")),
+        facts: String(form.get("facts")),
+        argumentsA: String(form.get("argumentsA")),
+        argumentsB: String(form.get("argumentsB")),
+        model: String(form.get("model"))
+      })
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "The local model could not complete the analysis.");
+    renderAnalysis(payload.analysis);
+    status.textContent = "Comparison complete. Review the assumptions and uncertainties.";
+  } catch (error) {
+    status.textContent = error.message.includes("Failed to fetch")
+      ? "Cannot reach Blocklaw. Start it with npm start and confirm Ollama is running."
+      : error.message;
+  } finally {
+    button.disabled = availableModels.length === 0;
+  }
 });
 document.getElementById("ledger-info-button").addEventListener("click", () => {
   showToast("On-chain records should contain hashes only; keep documents and identifying details in protected off-chain storage.");
@@ -175,3 +344,4 @@ document.querySelectorAll(".nav-link").forEach((link) => {
 
 renderCases();
 renderDeadlines();
+refreshLocalModels();
