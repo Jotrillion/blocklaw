@@ -12,7 +12,7 @@ Requirements: Node.js 20+ and [Ollama](https://ollama.com/) installed on this co
    ollama pull qwen2.5:1.5b
    ```
 
-   Larger models such as `qwen2.5:7b` can take several minutes on CPU. Blocklaw caps analysis at 160 generated tokens and returns a timeout error after 90 seconds.
+   Larger models such as `qwen2.5:7b` can take several minutes on CPU. Blocklaw requests a short summary and returns a timeout error after 90 seconds.
 
 2. From this folder, start Blocklaw:
 
@@ -28,7 +28,7 @@ Blocklaw binds its web server to loopback and only connects to an Ollama service
 
 The assistant provides general legal information, not legal advice or representation by a lawyer. For UK legislation, enter a section reference such as `ukpga/1974/37/section/1` and click **Fetch official current text**. Blocklaw requests the section's XML from `legislation.gov.uk`, extracts its text, title, territorial extent, valid-from date, and source-modified date, and records the retrieval time in the prompt. References are restricted to recognized UK legislation identifier formats and fetched only from the official HTTPS host. The endpoint must return version metadata that is not future-dated or the lookup fails closed. This checks what the official service publishes at retrieval time; it does not establish that the provision applies to a user's circumstances, verify case law or procedural rules, or interpret legal effect. Automatic retrieval currently covers UK legislative sections only—not every jurisdiction or source type.
 
-For California statutes, the form links to the official California Legislative Information code search; users must check the section and amendment/currentness there and paste the relevant source text. For other jurisdictions, provide the official source text and its citation/date manually. Blocklaw does not automatically verify those sources. The model explains supplied excerpts, flags general issues and uncertainties, and offers neutral questions to discuss with a qualified lawyer. It does not apply law as a conclusion to a person's case, recommend actions or legal strategy, or predict outcomes. Reported quotations are checked against the supplied text; authority, completeness, currency, and applicability are not verified except for the retrieved UK version metadata described above. AI output may be wrong or biased. Do not enter real names, confidential or privileged material, or personal/sensitive information, and do not rely on the output to make a legal decision.
+For California statutes, the form links to the official California Legislative Information code search; users must check the section and amendment/currentness there and paste the relevant source text. For other jurisdictions, provide the official source text and its citation/date manually. Blocklaw does not automatically verify those sources. The model returns only a short explanation of supplied excerpts; it does not apply law as a conclusion to a person's case, recommend actions or legal strategy, or predict outcomes. Except for retrieved UK version metadata, Blocklaw does not verify authority, completeness, currency, or applicability. AI output may be wrong or biased. Do not enter real names, confidential or privileged material, or personal/sensitive information, and do not rely on the output to make a legal decision.
 
 The dashboard's sample case data is stored in this browser's local storage. Opening `index.html` directly still shows the demo dashboard, but API/model features require `npm start`.
 

@@ -167,23 +167,6 @@ function closeAnalysis() {
   document.getElementById("analysis-status").textContent = "";
 }
 
-function appendResultList(parent, title, values, emptyMessage) {
-  const section = document.createElement("div");
-  section.className = "result-list";
-  const heading = document.createElement("h4");
-  heading.textContent = title;
-  section.append(heading);
-  const list = document.createElement("ul");
-  const entries = values.length ? values : [emptyMessage];
-  entries.forEach((value) => {
-    const item = document.createElement("li");
-    item.textContent = value;
-    list.append(item);
-  });
-  section.append(list);
-  parent.append(section);
-}
-
 function renderAnalysis(analysis) {
   const result = document.getElementById("analysis-result-content");
   result.replaceChildren();
@@ -198,31 +181,9 @@ function renderAnalysis(analysis) {
   summary.textContent = analysis.summary;
   result.append(summary);
 
-  const columns = document.createElement("div");
-  columns.className = "result-columns";
-  appendResultList(columns, "Issues to explore (not conclusions)", analysis.possibleIssues, "No issues were identified.");
-  appendResultList(columns, "Questions for a qualified lawyer", analysis.questionsForLawyer, "Ask a lawyer about how the current law applies to your circumstances.");
-  appendResultList(columns, "Unknowns and limitations", analysis.uncertainties, "The source may be incomplete or out of date.");
-  result.append(columns);
-
-  const sourcesHeading = document.createElement("h4");
-  sourcesHeading.className = "result-sources-title";
-  sourcesHeading.textContent = "Matched citations and source excerpts";
-  result.append(sourcesHeading);
-  analysis.sources.forEach((source) => {
-    const sourceCard = document.createElement("blockquote");
-    sourceCard.className = "result-source";
-    const citation = document.createElement("strong");
-    citation.textContent = source.citation;
-    const quote = document.createElement("span");
-    quote.textContent = `“${source.quote}”`;
-    sourceCard.append(citation, quote);
-    result.append(sourceCard);
-  });
-
   const disclaimer = document.createElement("p");
   disclaimer.className = "result-footnote";
-  disclaimer.textContent = "This is AI-generated general information, not legal advice. Citation text is matched to the excerpts you provided; Blocklaw does not verify the source, its current validity, or whether it governs your situation. Ask a qualified lawyer about your circumstances. Your prompt and result are not saved by Blocklaw.";
+  disclaimer.textContent = "AI-generated general information only—not legal advice or a decision. Check the original source and whether it applies to your situation; Blocklaw does not determine that. Do not rely on this summary to make legal decisions.";
   result.append(disclaimer);
   document.getElementById("analysis-results").hidden = false;
 }

@@ -4,14 +4,7 @@ const { after, before, test } = require("node:test");
 const { createServer, parseUkLegislation } = require("../server");
 
 const mockAnalysis = {
-  summary: "The supplied excerpt says notice is required within 10 days.",
-  possibleIssues: ["Whether the event triggers the notice requirement."],
-  questionsForLawyer: ["Does this excerpt apply to the relevant proceeding?"],
-  uncertainties: ["The excerpt may be incomplete or out of date."],
-  sources: [{
-    citation: "[S1] Sample Civil Code, section 2",
-    quote: "Notice must be given within 10 days."
-  }]
+  summary: "The supplied excerpt says notice is required within 10 days."
 };
 const legalSources = "[S1] Sample Civil Code, section 2\nNotice must be given within 10 days.";
 
@@ -35,7 +28,11 @@ before(async () => {
   ollamaServer = http.createServer(async (request, response) => {
     if (request.url === "/api/tags") {
       response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ models: [{ name: "test-model:latest" }] }));
+      response.end(JSON.stringify({ models: [
+        { name: "test-model:latest" },
+        { name: "qwen2.5:7b" },
+        { name: "qwen2.5:1.5b" }
+      ] }));
       return;
     }
     if (request.url === "/api/chat") {
@@ -70,10 +67,17 @@ after(async () => {
   })));
 });
 
-test("local model discovery and legal information requests return a validated result", async () => {
+test("local model discovery and legal information requests return a concise summary", async () => {
   const modelResponse = await fetch(`${appOrigin}/api/models`);
   assert.equal(modelResponse.status, 200);
-  assert.deepEqual(await modelResponse.json(), { connected: true, models: [{ name: "test-model:latest" }] });
+  assert.deepEqual(await modelResponse.json(), {
+    connected: true,
+    models: [
+      { name: "qwen2.5:1.5b" },
+      { name: "qwen2.5:7b" },
+      { name: "test-model:latest" }
+    ]
+  });
 
   const response = await fetch(`${appOrigin}/api/analyze`, {
     method: "POST",
@@ -106,11 +110,8 @@ test("invalid inputs do not reach Ollama", async () => {
   assert.equal(chatRequests, 1);
 });
 
-test("model citations and quotations must match supplied source excerpts", async () => {
-  modelResponse = {
-    ...mockAnalysis,
-    sources: [{ citation: "[S9] Invented statute", quote: "Notice may be given within 90 days." }]
-  };
+test("empty model summaries are rejected", async () => {
+  modelResponse = { summary: " " };
   try {
     const response = await fetch(`${appOrigin}/api/analyze`, {
       method: "POST",
@@ -126,7 +127,7 @@ test("model citations and quotations must match supplied source excerpts", async
       })
     });
     assert.equal(response.status, 502);
-    assert.match((await response.json()).error, /could not be matched exactly/);
+    assert.match((await response.json()).error, /source-grounded format/);
     assert.equal(chatRequests, 2);
   } finally {
     modelResponse = mockAnalysis;
