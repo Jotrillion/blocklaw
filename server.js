@@ -4,7 +4,8 @@ const path = require("node:path");
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 96 * 1024;
-const MODEL_TIMEOUT_MS = 240_000;
+const MODEL_TIMEOUT_MS = 90_000;
+const MAX_LEGISLATION_BYTES = 512 * 1024;
 const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
@@ -161,6 +162,115 @@ function validateInput(input) {
   return normalized;
 }
 
+function decodeXmlText(value) {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code) => {
+    if (code[0] === "#") {
+      const number = code[1].toLowerCase() === "x"
+        ? Number.parseInt(code.slice(2), 16)
+        : Number.parseInt(code.slice(1), 10);
+      return Number.isFinite(number) ? String.fromCodePoint(number) : entity;
+    }
+    return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[code.toLowerCase()] || entity;
+  });
+}
+
+function extractXmlTag(xml, tagName) {
+  const match = xml.match(new RegExp(`<${tagName}>([^<]*)<\\/${tagName}>`));
+  return match ? decodeXmlText(match[1].trim()) : "";
+}
+
+function parseUkLegislation(reference, xml, retrievedAt) {
+  const documentUri = `DocumentURI="http://www.legislation.gov.uk/${reference}"`;
+  const uriIndex = xml.indexOf(documentUri);
+  const elementStart = uriIndex < 0 ? -1 : xml.lastIndexOf("<P1", uriIndex);
+  if (elementStart < 0 || xml.indexOf(">", uriIndex) < uriIndex) {
+    throw new ApiError(502, "The official source did not contain the requested section.");
+  }
+  const elementStartEnd = xml.indexOf(">", elementStart);
+  if (elementStartEnd < uriIndex) {
+    throw new ApiError(502, "The official source returned an invalid section.");
+  }
+  const elementEnd = xml.indexOf("</P1>", elementStartEnd);
+  if (elementEnd < 0) {
+    throw new ApiError(502, "The official source returned an incomplete section.");
+  }
+
+  const sectionMarkup = xml.slice(elementStart, elementEnd + "</P1>".length)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<CommentaryRef\b[^>]*\/>/g, " ");
+  const sourceText = decodeXmlText(sectionMarkup.replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+  const title = extractXmlTag(xml, "dc:title");
+  const validFrom = extractXmlTag(xml, "dct:valid");
+  const lastUpdated = extractXmlTag(xml, "dc:modified");
+  const extentMatch = xml.match(/<Legislation\b[^>]*\bRestrictExtent="([^"]*)"/);
+  if (!title || !sourceText || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(lastUpdated)) {
+    throw new ApiError(502, "The official source is missing required title or version metadata.");
+  }
+  if (validFrom > retrievedAt.slice(0, 10) || lastUpdated > retrievedAt.slice(0, 10)) {
+    throw new ApiError(409, "The requested section is not yet in force in the official source version.");
+  }
+  if (sourceText.length > 5000) {
+    throw new ApiError(413, "This section is too long to analyze as one excerpt. Use a narrower official section.");
+  }
+
+  return {
+    citation: reference,
+    title,
+    sourceText,
+    validFrom,
+    lastUpdated,
+    retrievedAt,
+    territorialExtent: extentMatch ? extentMatch[1] : "",
+    url: `https://www.legislation.gov.uk/${reference}/data.xml`
+  };
+}
+
+async function fetchUkLegislation(reference) {
+  const allowedReference = /^(ukpga|ukla|asp|anaw|asc|uksi|ssi|wsi|nisr|nia)\/\d{4}\/\d+\/section\/[0-9A-Za-z.-]+$/;
+  if (typeof reference !== "string" || !allowedReference.test(reference)) {
+    throw new ApiError(400, "Use an official UK legislation reference such as ukpga/1974/37/section/1.");
+  }
+
+  let response;
+  try {
+    response = await fetch(`https://www.legislation.gov.uk/${reference}/data.xml`, {
+      headers: { Accept: "application/xml" },
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      throw new ApiError(504, "The official legislation source timed out. Try again later.");
+    }
+    throw new ApiError(503, "Could not reach the UK official legislation source.");
+  }
+  if (!response.ok) {
+    throw new ApiError(502, `The official legislation source returned HTTP ${response.status}.`);
+  }
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > MAX_LEGISLATION_BYTES) {
+    throw new ApiError(413, "The official source response is too large.");
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_LEGISLATION_BYTES) {
+      await reader.cancel();
+      throw new ApiError(413, "The official source response is too large.");
+    }
+    chunks.push(value);
+  }
+  const xml = new TextDecoder().decode(Buffer.concat(chunks));
+  return parseUkLegislation(reference, xml, new Date().toISOString());
+}
+
 function validateAnalysis(value, legalSources) {
   const invalidResponse = () => new ApiError(502, "The model response did not match the expected source-grounded format. Try again.");
   const listFields = ["possibleIssues", "questionsForLawyer", "uncertainties"];
@@ -199,7 +309,7 @@ async function analyzeScenario(input) {
     model: scenario.model,
     stream: false,
     format: RESULT_SCHEMA,
-    options: { temperature: 0.1, num_predict: 384 },
+    options: { temperature: 0.1, num_predict: 160 },
     messages: [
       {
         role: "system",
@@ -243,6 +353,12 @@ async function analyzeScenario(input) {
 }
 
 async function handleApi(request, response, pathname) {
+  if (request.method === "GET" && pathname === "/api/legal/uk-source") {
+    const requestUrl = new URL(request.url, "http://127.0.0.1");
+    const source = await fetchUkLegislation(requestUrl.searchParams.get("reference"));
+    sendJson(response, 200, source);
+    return;
+  }
   if (request.method === "GET" && pathname === "/api/models") {
     try {
       sendJson(response, 200, { connected: true, models: await getModels() });
@@ -321,4 +437,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createServer };
+module.exports = { createServer, parseUkLegislation };

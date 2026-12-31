@@ -232,6 +232,35 @@ document.getElementById("modal-close").addEventListener("click", closeModal);
 document.getElementById("analysis-close").addEventListener("click", closeAnalysis);
 document.getElementById("refresh-models").addEventListener("click", refreshLocalModels);
 openAnalysisButton.addEventListener("click", openAnalysis);
+document.getElementById("fetch-uk-source").addEventListener("click", async () => {
+  const button = document.getElementById("fetch-uk-source");
+  const status = document.getElementById("uk-source-status");
+  const reference = document.getElementById("uk-law-reference").value.trim();
+  button.disabled = true;
+  status.textContent = "Fetching official legislation text and version metadata…";
+  try {
+    const response = await fetch(`/api/legal/uk-source?reference=${encodeURIComponent(reference)}`);
+    const source = await response.json();
+    if (!response.ok) throw new Error(source.error || "Could not fetch official legislation.");
+    const dateTime = new Date(source.retrievedAt).toLocaleString();
+    const territory = source.territorialExtent ? `; territorial extent ${source.territorialExtent}` : "";
+    const sourceBlock = `[S1] ${source.title}, ${source.citation}\n[Official UK legislation text; valid from ${source.validFrom}; source last modified ${source.lastUpdated}; retrieved ${dateTime}${territory}]\n[Official URL: ${source.url}]\n${source.sourceText}`;
+    const sourceField = document.getElementById("scenario-sources");
+    const previous = sourceField.value.trim();
+    sourceField.value = previous ? `${previous}\n\n${sourceBlock}` : sourceBlock;
+    document.getElementById("scenario-jurisdiction").value =
+      `UK legislation (territorial extent ${source.territorialExtent || "check official source"})`;
+    const sourceLink = document.getElementById("uk-source-link");
+    sourceLink.href = `https://www.legislation.gov.uk/${source.citation}`;
+    status.textContent = `Official text fetched. Valid from ${source.validFrom}; last modified ${source.lastUpdated}; retrieved ${dateTime}. Check territorial extent and application.`;
+  } catch (error) {
+    status.textContent = error.message.includes("Failed to fetch")
+      ? "Could not reach the official legislation source. No source was verified."
+      : `${error.message} No source was verified.`;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById("modal-backdrop").addEventListener("click", (event) => {
   if (event.target.id === "modal-backdrop") closeModal();
 });
@@ -294,7 +323,7 @@ analysisForm.addEventListener("submit", async (event) => {
   const form = new FormData(analysisForm);
   button.disabled = true;
   results.hidden = true;
-  status.textContent = "Asking the local model to explain your supplied legal sources…";
+  status.textContent = "Asking the local model. Smaller models respond faster; this may take up to 90 seconds…";
   try {
     const response = await fetch("/api/analyze", {
       method: "POST",

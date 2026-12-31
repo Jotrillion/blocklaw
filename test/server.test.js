@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { after, before, test } = require("node:test");
-const { createServer } = require("../server");
+const { createServer, parseUkLegislation } = require("../server");
 
 const mockAnalysis = {
   summary: "The supplied excerpt says notice is required within 10 days.",
@@ -22,6 +22,13 @@ let originalOllamaUrl;
 let chatRequests = 0;
 let modelResponse = mockAnalysis;
 let lastChatPayload;
+const ukSectionXml = `<Legislation RestrictExtent="E+W"><ukm:Metadata>
+  <dc:title>Sample &amp; Safety Act</dc:title>
+  <dc:modified>2026-12-08</dc:modified>
+  <dct:valid>2026-12-02</dct:valid>
+</ukm:Metadata><Body><P1 DocumentURI="http://www.legislation.gov.uk/ukpga/2025/8/section/3">
+  <Pnumber>3</Pnumber><P1para>Notice must be given within <Emphasis>ten days</Emphasis>.</P1para>
+</P1></Body></Legislation>`;
 
 before(async () => {
   originalOllamaUrl = process.env.OLLAMA_URL;
@@ -124,6 +131,34 @@ test("model citations and quotations must match supplied source excerpts", async
   } finally {
     modelResponse = mockAnalysis;
   }
+});
+
+test("official UK source parsing returns current-version metadata and section text", () => {
+  const parsed = parseUkLegislation(
+    "ukpga/2025/8/section/3",
+    ukSectionXml,
+    "2026-12-31T12:00:00.000Z"
+  );
+  assert.equal(parsed.title, "Sample & Safety Act");
+  assert.equal(parsed.validFrom, "2026-12-02");
+  assert.equal(parsed.lastUpdated, "2026-12-08");
+  assert.match(parsed.sourceText, /Notice must be given within ten days/);
+  assert.equal(parsed.territorialExtent, "E+W");
+  assert.equal(parsed.url, "https://www.legislation.gov.uk/ukpga/2025/8/section/3/data.xml");
+});
+
+test("official UK lookup rejects unsupported or not-yet-effective references", async () => {
+  const invalid = await fetch(`${appOrigin}/api/legal/uk-source?reference=https://example.com`);
+  assert.equal(invalid.status, 400);
+
+  assert.throws(
+    () => parseUkLegislation(
+      "ukpga/2025/8/section/3",
+      ukSectionXml.replace("2026-12-02</dct:valid>", "2027-01-02</dct:valid>"),
+      "2026-12-31T12:00:00.000Z"
+    ),
+    /not yet in force/
+  );
 });
 
 test("static app responses set local-only security headers", async () => {

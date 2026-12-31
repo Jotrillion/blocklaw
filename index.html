@@ -137,7 +137,7 @@
                 </div>
                 <button class="signal-action" id="open-analysis" type="button" disabled>Ask a legal information question <span>→</span></button>
                 <button class="signal-link" id="refresh-models" type="button">Refresh local models <span>⟳</span></button>
-                <div class="signal-disclaimer">Information only—not a lawyer, legal advice, or a decision. The model cannot verify current law. Never enter identifying, confidential, or privileged information.</div>
+                <div class="signal-disclaimer">Legal information only—not a lawyer or decision. UK lookup fetches official text and version dates; it does not determine what law applies to you. Never enter identifying, confidential, or privileged information.</div>
               </section>
 
               <section class="deadlines-card panel" id="calendar">
@@ -198,19 +198,19 @@
         <button class="modal-close" id="analysis-close" aria-label="Close legal information assistant">×</button>
         <div class="modal-kicker">GENERAL LEGAL INFORMATION · LOCAL MODEL</div>
         <h2 id="analysis-title">Understand supplied legal sources</h2>
-        <p>Provide the jurisdiction and source text to explain. The model uses only the excerpts you supply, and cannot confirm whether they are current or complete. Use anonymized facts only; this is not legal advice.</p>
+        <p>For supported UK legislation, fetch a section from the official source below; otherwise paste source text yourself. The model cannot decide how law applies to you. Use anonymized facts only; this is not legal advice.</p>
         <form id="analysis-form">
           <div class="analysis-fields">
             <div class="analysis-field"><label for="scenario-model">Installed local model</label><select id="scenario-model" name="model" required></select></div>
-            <div class="analysis-field"><label for="scenario-jurisdiction">Jurisdiction</label><input id="scenario-jurisdiction" name="jurisdiction" required maxlength="240" value="California" placeholder="Country, state/province, and court/tribunal if known"></div>
+            <div class="analysis-field"><label for="scenario-jurisdiction">Jurisdiction</label><input id="scenario-jurisdiction" name="jurisdiction" required maxlength="240" value="England and Wales" placeholder="Country, state/province, and court/tribunal if known"></div>
             <div class="analysis-field analysis-field-wide"><label for="scenario-question">What would you like explained?</label><textarea id="scenario-question" name="question" required maxlength="1200" rows="2" placeholder="Ask for an explanation of the supplied legal text, not what you should do or how a case will turn out."></textarea></div>
             <div class="analysis-field analysis-field-wide"><label for="scenario-facts">Anonymized facts or hypothetical (optional)</label><textarea id="scenario-facts" name="facts" maxlength="6000" rows="3" placeholder="Separate known information from disputed claims. Remove names, dates of birth, addresses, and case identifiers."></textarea></div>
             <div class="analysis-field"><label for="scenario-arguments-a">Side A's stated arguments (optional)</label><textarea id="scenario-arguments-a" name="argumentsA" maxlength="4000" rows="3"></textarea></div>
             <div class="analysis-field"><label for="scenario-arguments-b">Side B's stated arguments (optional)</label><textarea id="scenario-arguments-b" name="argumentsB" maxlength="4000" rows="3"></textarea></div>
-            <div class="analysis-field analysis-field-wide"><label for="scenario-sources">Legal source excerpts and citation labels</label><div class="official-source-help"><a href="https://leginfo.legislature.ca.gov/faces/codes.xhtml" target="_blank" rel="noopener noreferrer">Open official California code search ↗</a><span>Check the code section and amendment/currentness on the official site. Blocklaw does not independently verify them.</span></div><textarea id="scenario-sources" name="legalSources" required maxlength="6000" rows="5" placeholder="[S1] Full source title, section, jurisdiction, and version/date
+            <div class="analysis-field analysis-field-wide"><label for="scenario-sources">Legal source excerpts and citation labels</label><div class="official-source-help"><div class="uk-source-controls"><label for="uk-law-reference">UK legislation reference</label><input id="uk-law-reference" value="ukpga/1974/37/section/1" maxlength="160" aria-label="UK legislation reference"><button class="source-fetch-button" id="fetch-uk-source" type="button">Fetch official current text</button><a id="uk-source-link" href="https://www.legislation.gov.uk/ukpga/1974/37/section/1" target="_blank" rel="noopener noreferrer">Open source ↗</a></div><span id="uk-source-status" role="status">Fetches the official section, version dates, and territorial extent from legislation.gov.uk.</span><a href="https://leginfo.legislature.ca.gov/faces/codes.xhtml" target="_blank" rel="noopener noreferrer">California: open official code search ↗</a></div><textarea id="scenario-sources" name="legalSources" required maxlength="6000" rows="5" placeholder="[S1] Full source title, section, jurisdiction, and version/date
 Paste the exact relevant source excerpt here. Include the official citation/reference in the label so Blocklaw can check quotations against the supplied text."></textarea></div>
           </div>
-          <label class="analysis-consent"><input id="scenario-consent" type="checkbox" required><span>I understand this is general information, not legal advice. The AI may be wrong; source quotes are checked against my text but sources are not independently verified. I will not enter personal, confidential, or privileged information.</span></label>
+          <label class="analysis-consent"><input id="scenario-consent" type="checkbox" required><span>I understand this is general information, not legal advice. The AI may be wrong; official text and dates do not prove how law applies to my situation. I will not enter personal, confidential, or privileged information.</span></label>
           <div class="analysis-status" id="analysis-status" role="status" aria-live="polite"></div>
           <button class="button button-dark modal-submit" id="run-analysis" type="submit">Explain supplied sources <span>→</span></button>
         </form>
