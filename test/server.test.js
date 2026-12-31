@@ -169,6 +169,22 @@ test("static app responses set local-only security headers", async () => {
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
 });
 
+test("French and Lingala dashboard routes serve their locale bundles", async () => {
+  for (const [route, sampleTranslation] of [
+    ["/fr/", "Bonjour Alex"],
+    ["/ln/", "Mbote na ntɔngɔ, Alex"]
+  ]) {
+    const page = await fetch(`${appOrigin}${route}`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /locale\.js/);
+
+    const locale = await fetch(`${appOrigin}${route}locale.js`);
+    assert.equal(locale.status, 200);
+    assert.match(locale.headers.get("content-type"), /javascript/);
+    assert.match(await locale.text(), new RegExp(sampleTranslation));
+  }
+});
+
 test("model discovery reports unavailable Ollama without a false connected state", async () => {
   const savedUrl = process.env.OLLAMA_URL;
   process.env.OLLAMA_URL = "http://127.0.0.1:1";

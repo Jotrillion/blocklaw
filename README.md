@@ -22,6 +22,8 @@ Requirements: Node.js 20+ and [Ollama](https://ollama.com/) installed on this co
 
 3. Open `http://127.0.0.1:4173` and use **Refresh local models**. Choose an installed model to enable the legal-information assistant.
 
+The dashboard is also available in French at `http://127.0.0.1:4173/fr/` and Lingala at `http://127.0.0.1:4173/ln/`. Their locale files are in `fr/` and `ln/`; both versions use the same local-only application and data.
+
 Run the focused server tests with `npm test`. No npm packages are required.
 
 Blocklaw binds its web server to loopback and only connects to an Ollama service on loopback (`127.0.0.1:11434` by default). It has no cloud AI integration and does not send prompts to a third party. Ollama/model installation and model downloads are separate from analysis. Blocklaw does not save prompts or generated analyses; the selected Ollama installation runs the inference locally.

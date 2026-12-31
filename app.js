@@ -1,3 +1,37 @@
+const locale = window.BLOCKLAW_LOCALE || {
+  lang: "en",
+  dateLocale: "en-US",
+  countLabel: (shown, total) => `Showing ${shown} of ${total} matters`,
+  modelReady: (count) => `${count} local model${count === 1 ? "" : "s"} ready`,
+  openMatter: (name) => `Open ${name}`,
+  strings: {}
+};
+
+function t(value) {
+  return locale.strings[String(value).trim()] || value;
+}
+
+function localizePage() {
+  document.documentElement.lang = locale.lang;
+  document.title = t(document.title);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const text = node.nodeValue;
+    const trimmed = text.trim();
+    if (!trimmed) continue;
+    const translated = locale.strings[trimmed];
+    if (translated) node.nodeValue = `${text.slice(0, text.indexOf(trimmed))}${translated}${text.slice(text.indexOf(trimmed) + trimmed.length)}`;
+  }
+  document.querySelectorAll("[aria-label], [placeholder], [title], input[value]").forEach((element) => {
+    ["aria-label", "placeholder", "title", "value"].forEach((attribute) => {
+      if (element.hasAttribute(attribute)) element.setAttribute(attribute, t(element.getAttribute(attribute)));
+    });
+  });
+}
+
+localizePage();
+
 const seedCases = [
   { id: "BL-2024-084", name: "Harbor Logistics v. Northstar", type: "Commercial", status: "In progress", date: "Nov 22", dateNote: "4 days", icon: "↗", color: "" },
   { id: "BL-2024-081", name: "Chen v. Northstar Equipment", type: "Employment", status: "Review", date: "Nov 25", dateNote: "7 days", icon: "⌂", color: "icon-blue" },
@@ -53,15 +87,15 @@ function renderCases() {
   });
   const body = document.getElementById("case-table-body");
   body.innerHTML = matches.map((item) => `
-    <tr data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="Open ${escapeHtml(item.name)}">
+    <tr data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="${escapeHtml(locale.openMatter(item.name))}">
       <td><div class="matter-name"><span class="matter-icon ${escapeHtml(item.color || "")}">${escapeHtml(item.icon || "▤")}</span><span>${escapeHtml(item.name)}<span class="matter-id">${escapeHtml(item.id)}</span></span></div></td>
-      <td>${escapeHtml(item.type)}</td>
-      <td><span class="status-pill ${statusClass[item.status] || ""}">${statusLabel[item.status] || escapeHtml(item.status)}</span></td>
-      <td><span class="date-main">${escapeHtml(item.date || "—")}</span><span class="date-note">${escapeHtml(item.dateNote || "Milestone")}</span></td>
-      <td><button class="row-more" aria-label="Open case details">···</button></td>
+      <td>${escapeHtml(t(item.type))}</td>
+      <td><span class="status-pill ${statusClass[item.status] || ""}">${escapeHtml(t(statusLabel[item.status] || item.status))}</span></td>
+      <td><span class="date-main">${escapeHtml(t(item.date || "—"))}</span><span class="date-note">${escapeHtml(t(item.dateNote || "Milestone"))}</span></td>
+      <td><button class="row-more" aria-label="${escapeHtml(t("Open case details"))}">···</button></td>
     </tr>`).join("");
   document.getElementById("empty-state").hidden = matches.length > 0;
-  document.getElementById("showing-count").textContent = `Showing ${matches.length} of ${cases.length} matters`;
+  document.getElementById("showing-count").textContent = locale.countLabel(matches.length, cases.length);
   document.getElementById("active-count").textContent = String(cases.length).padStart(2, "0");
   document.getElementById("case-total-label").textContent = String(cases.length).padStart(2, "0");
   document.getElementById("nav-case-count").textContent = String(cases.length).padStart(2, "0");
@@ -70,8 +104,8 @@ function renderCases() {
 function renderDeadlines() {
   document.getElementById("deadline-list").innerHTML = deadlines.slice(0, 4).map((item) => `
     <div class="deadline-item">
-      <div class="date-block"><span>${escapeHtml(item.month)}</span><strong>${escapeHtml(item.day)}</strong></div>
-      <div class="deadline-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.matter)}</span></div>
+      <div class="date-block"><span>${escapeHtml(t(item.month))}</span><strong>${escapeHtml(item.day)}</strong></div>
+      <div class="deadline-copy"><strong>${escapeHtml(t(item.title))}</strong><span>${escapeHtml(item.matter)}</span></div>
     </div>`).join("");
 }
 
@@ -109,12 +143,12 @@ const modelStatusDot = document.getElementById("model-state-dot");
 let availableModels = [];
 
 async function refreshLocalModels() {
-  modelStatus.textContent = "Checking local Ollama…";
+  modelStatus.textContent = t("Checking local Ollama…");
   modelStatusDot.classList.remove("connected", "failed");
   openAnalysisButton.disabled = true;
   modelSelect.replaceChildren();
   if (location.protocol !== "http:" && location.protocol !== "https:") {
-    modelStatus.textContent = "Start Blocklaw with npm start to connect to local Ollama.";
+    modelStatus.textContent = t("Start Blocklaw with npm start to connect to local Ollama.");
     modelStatusDot.classList.add("failed");
     return;
   }
@@ -123,13 +157,13 @@ async function refreshLocalModels() {
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Could not check local models.");
     if (!payload.connected) {
-      modelStatus.textContent = payload.error || "Ollama is not available on this computer.";
+      modelStatus.textContent = payload.error || t("Ollama is not available on this computer.");
       modelStatusDot.classList.add("failed");
       return;
     }
     availableModels = payload.models;
     if (!availableModels.length) {
-      modelStatus.textContent = "Ollama is running, but no models are installed.";
+      modelStatus.textContent = t("Ollama is running, but no models are installed.");
       modelStatusDot.classList.add("failed");
       return;
     }
@@ -139,13 +173,13 @@ async function refreshLocalModels() {
       option.textContent = name;
       modelSelect.append(option);
     });
-    modelStatus.textContent = `${availableModels.length} local model${availableModels.length === 1 ? "" : "s"} ready`;
+    modelStatus.textContent = locale.modelReady(availableModels.length);
     modelStatusDot.classList.add("connected");
     openAnalysisButton.disabled = false;
   } catch (error) {
     availableModels = [];
     modelStatus.textContent = error.message.includes("Failed to fetch")
-      ? "Start Blocklaw with npm start and run Ollama locally."
+      ? t("Start Blocklaw with npm start and run Ollama locally.")
       : error.message;
     modelStatusDot.classList.add("failed");
   }
@@ -173,7 +207,7 @@ function renderAnalysis(analysis) {
 
   const title = document.createElement("h3");
   title.className = "result-title";
-  title.textContent = "General information from your supplied sources";
+  title.textContent = t("General information from your supplied sources");
   result.append(title);
 
   const summary = document.createElement("p");
@@ -183,7 +217,7 @@ function renderAnalysis(analysis) {
 
   const disclaimer = document.createElement("p");
   disclaimer.className = "result-footnote";
-  disclaimer.textContent = "AI-generated general information only—not legal advice or a decision. Check the original source and whether it applies to your situation; Blocklaw does not determine that. Do not rely on this summary to make legal decisions.";
+  disclaimer.textContent = t("AI-generated general information only—not legal advice or a decision. Check the original source and whether it applies to your situation; Blocklaw does not determine that. Do not rely on this summary to make legal decisions.");
   result.append(disclaimer);
   document.getElementById("analysis-results").hidden = false;
 }
@@ -244,7 +278,7 @@ document.getElementById("new-case-form").addEventListener("submit", (event) => {
   const nextId = `BL-2024-${String(85 + cases.length - seedCases.length).padStart(3, "0")}`;
   const rawDate = String(form.get("date") || "");
   const date = rawDate
-    ? new Date(`${rawDate}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "2-digit" })
+    ? new Date(`${rawDate}T12:00:00`).toLocaleDateString(locale.dateLocale, { month: "short", day: "2-digit" })
     : "—";
   cases.unshift({
     id: nextId, name, type: String(form.get("type")), status: "In progress",
@@ -254,7 +288,7 @@ document.getElementById("new-case-form").addEventListener("submit", (event) => {
   renderCases();
   event.currentTarget.reset();
   closeModal();
-  showToast("Case file created in your local demo workspace.");
+  showToast(t("Case file created in your local demo workspace."));
 });
 
 document.getElementById("case-search").addEventListener("input", renderCases);
@@ -312,11 +346,11 @@ analysisForm.addEventListener("submit", async (event) => {
   }
 });
 document.getElementById("ledger-info-button").addEventListener("click", () => {
-  showToast("On-chain records should contain hashes only; keep documents and identifying details in protected off-chain storage.");
+  showToast(t("On-chain records should contain hashes only; keep documents and identifying details in protected off-chain storage."));
 });
 document.getElementById("privacy-link").addEventListener("click", (event) => {
   event.preventDefault();
-  showToast("Demo data stays in this browser. Do not submit confidential or identifying information.");
+  showToast(t("Demo data stays in this browser. Do not submit confidential or identifying information."));
 });
 document.getElementById("mobile-menu").addEventListener("click", () => {
   document.getElementById("sidebar").classList.toggle("open");

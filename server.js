@@ -9,6 +9,14 @@ const MAX_LEGISLATION_BYTES = 512 * 1024;
 const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+  ["/fr", ["index.html", "text/html; charset=utf-8"]],
+  ["/fr/", ["index.html", "text/html; charset=utf-8"]],
+  ["/fr/index.html", ["index.html", "text/html; charset=utf-8"]],
+  ["/fr/locale.js", ["fr/locale.js", "text/javascript; charset=utf-8"]],
+  ["/ln", ["index.html", "text/html; charset=utf-8"]],
+  ["/ln/", ["index.html", "text/html; charset=utf-8"]],
+  ["/ln/index.html", ["index.html", "text/html; charset=utf-8"]],
+  ["/ln/locale.js", ["ln/locale.js", "text/javascript; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]]
 ]);
